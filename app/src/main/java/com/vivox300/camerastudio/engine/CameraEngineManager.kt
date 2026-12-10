@@ -52,6 +52,7 @@ class CameraEngineManager(private val context: Context) {
     private var previewSurfaceTexture: SurfaceTexture? = null
     private var previewSurface: Surface? = null
     private var activeCapabilities = CameraHardwareCapabilities()
+    private var activeFpsRange: Range<Int>? = null
 
     fun startBackgroundThread() {
         if (backgroundThread != null) return
@@ -142,6 +143,10 @@ class CameraEngineManager(private val context: Context) {
                 it.width in 640..1920 && it.height in 480..1080
             } ?: Size(1280, 720)
 
+            val fpsRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            activeFpsRange = fpsRanges?.firstOrNull { it.upper == 30 && it.lower >= 15 }
+                ?: fpsRanges?.lastOrNull()
+
             val captureSize: Size = map?.getOutputSizes(ImageFormat.JPEG)?.firstOrNull {
                 it.width in 1280..3264
             } ?: Size(1920, 1080)
@@ -226,7 +231,7 @@ class CameraEngineManager(private val context: Context) {
             val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(activeSurface)
                 applyManualOrAutoSettings(this, mode, proSettings)
-                set(CaptureRequest.CONTROL_FPS_RANGE, Range(24, 30))
+                activeFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
             }
             session.setRepeatingRequest(builder.build(), null, handler)
         } catch (e: Exception) {
